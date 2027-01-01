@@ -67,11 +67,10 @@ def create_manifest(version: str | None = None, replace: bool = False) -> None:
         return
 
     config = configparser.ConfigParser()
-    try:
-        config.read("manifest.cfg")
-    except FileNotFoundError:
-        logging.critical(f"Manifest configuration file not found in path '{base_path}'")
-        return
+    with (base_path / "manifest.cfg").open(encoding="utf-8") as config_file:
+        config.read_file(config_file)
+    if not config.sections():
+        raise ValueError("Manifest configuration must contain at least one section")
 
     base_url = "https://raw.githubusercontent.com/PathOfBuildingCommunity/PathOfBuilding/{branch}/"
     parts: list[dict[str, str]] = []
@@ -159,7 +158,10 @@ def cli() -> None:
         logging.basicConfig(level=logging.INFO)
     elif args.quiet:
         logging.basicConfig(level=logging.CRITICAL + 1)
-    create_manifest(args.set_version or None, args.in_place)
+    try:
+        create_manifest(args.set_version or None, args.in_place)
+    except (OSError, configparser.Error, ValueError) as error:
+        parser.exit(1, f"error: {error}\n")
 
 
 if __name__ == "__main__":
